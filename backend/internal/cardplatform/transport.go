@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/tuzi/cdk-recharge-system/internal/outboundproxy"
+	"github.com/tuzi/cdk-recharge-system/internal/zovogateway"
 )
 
 // Reuse connection pools across the short-lived API clients created by handlers.
@@ -52,6 +53,15 @@ func newProxyTransport(raw string) (http.RoundTripper, error) {
 // With no explicit configuration, retain the pre-migration transport behavior.
 func NewHTTPClient(timeout time.Duration) *http.Client {
 	client := &http.Client{Timeout: timeout, CheckRedirect: rejectRedirect}
+	// Optional overseas gateway. Off unless ZOVO_GATEWAY_ENABLED is set.
+	// Enabled mode never falls back to CARD_API_PROXY_URL or HTTPS_PROXY.
+	if rt, err := zovogateway.RoundTripper(); err != nil || rt != nil {
+		if err != nil {
+			rt = unavailableTransport{err}
+		}
+		client.Transport = rt
+		return client
+	}
 	raw := strings.TrimSpace(os.Getenv("CARD_API_PROXY_URL"))
 	if raw == "" {
 		return client
